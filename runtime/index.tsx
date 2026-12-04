@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 // SeyoJs — uygulama tanımı, sayfalar ve yönlendirme.
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { matchRoutes, useLocation, type Location, useNavigate, useParams, useRoutes, type RouteObject } from 'react-router'
 import { applyHead, headOf, type Seo, type SeoContext, type Site } from './head'
 
@@ -8,7 +8,7 @@ export type { Seo, SeoContext, Site } from './head'
 export { merchantFeed, type MerchantItem } from './merchant'
 
 type Module = Record<string, ComponentType>
-type Loader = () => Promise<unknown>
+type ModuleLoader = () => Promise<unknown>
 
 export interface SitemapEntry {
   path: string
@@ -27,7 +27,7 @@ export interface App {
   /** Sağlayıcılar ve hata sınırı gibi bütün sayfaları saran katman */
   shell: ComponentType<{ children: ReactNode }>
   /** sitemap.xml içine girecek sayfalar */
-  sitemap: () => SitemapEntry[]
+  sitemap: () => SitemapEntry[] | Promise<SitemapEntry[]>
   /** Tek sitemap dosyasındaki en çok adres; aşılırsa /sitemap.xml bir dizin olur. Varsayılan 25.000 (sınır 50.000) */
   sitemapSize?: number
   /**
@@ -39,27 +39,68 @@ export interface App {
    * Sunucunun XML olarak sunduğu akışlar (ör. Google Merchant ürün akışı): yol → içerik.
    * `abs` yolu tam adrese çevirir.
    */
-  feeds?: Record<string, (abs: (path: string) => string) => string>
+  feeds?: Record<string, (abs: (path: string) => string) => string | Promise<string>>
 }
 
 export const defineApp = (app: App) => app
 
+/** Veri yükleyicinin aldığı bilgi. Yükleyici yalnızca sunucuda çalışır */
+export interface LoadContext {
+  params: Record<string, string | undefined>
+  url: URL
+  /** Yolu tam adrese çevirir */
+  abs: (path: string) => string
+  /** İsteğin başlıkları (ör. oturum çerezi: headers.cookie) */
+  headers: Record<string, string | undefined>
+}
+
+/**
+ * Veri yükleyici: sayfa çizilmeden önce sunucuda çalışır (veritabanı, arka uç API'si…).
+ * Döndürdüğü değer JSON'a çevrilebilir olmalıdır; sayfa `useData()` ile, SEO işlevi `ctx.data` ile okur.
+ */
+export type Loader<T = unknown> = (ctx: LoadContext) => T | Promise<T>
+
+/** Bir adresteki bütün yükleyicilerin verisi: anahtar → veri */
+export type PageData = Record<string, unknown>
+
 interface Handle {
-  seo?: (ctx: SeoContext) => Seo
+  // oxlint-disable-next-line typescript/no-explicit-any -- her rota kendi veri türünü bilir
+  seo?: (ctx: SeoContext<any>) => Seo
   /** Sayfanın kod dosyası (ör. pages/Listing); sunucu ön yükleme için kullanır */
   module?: string
-  load?: () => Promise<Module>
+  code?: () => Promise<Module>
+  /** Veri yükleyici ve verinin anahtarı */
+  load?: Loader
+  key?: string
+}
+
+const DataContext = createContext<{ data: PageData; innermost?: string }>({ data: {} })
+const KeyContext = createContext<string | undefined>(undefined)
+
+/**
+ * Sayfanın veri yükleyicisinden gelen veriyi okur.
+ * - `page()` ile tanımlanan sayfanın içinde anahtarsız çağrılır: o sayfanın verisini verir.
+ * - Başka yerde (ör. `seo(fn, { load, key })` ile veri yüklenen yerleşim) anahtar verilir: useData('layout').
+ */
+export function useData<T = unknown>(key?: string): T {
+  const { data, innermost } = useContext(DataContext)
+  const own = useContext(KeyContext)
+  return data[key ?? own ?? innermost ?? ''] as T
 }
 
 const loaded = new Map<string, Module>()
 const pending = new Map<string, Promise<Module>>()
 
-function Page({ id, name, keyBy }: { id: string; name: string; keyBy?: string }) {
+function Page({ id, name, keyBy, dataKey }: { id: string; name: string; keyBy?: string; dataKey?: string }) {
   const params = useParams()
   // Sayfanın kodu, sayfa gösterilmeden önce yüklenir (bkz. Root)
   const Component = loaded.get(id)?.[name]
   if (!Component) throw new Error(`SeyoJs: "${id}" sayfasında "${name}" bulunamadı`)
-  return <Component key={keyBy ? params[keyBy] : undefined} />
+  return (
+    <KeyContext.Provider value={dataKey}>
+      <Component key={keyBy ? params[keyBy] : undefined} />
+    </KeyContext.Provider>
+  )
 }
 
 /**
@@ -68,11 +109,13 @@ function Page({ id, name, keyBy }: { id: string; name: string; keyBy?: string })
  *
  *   const page = createPages(import.meta.glob('./pages/*.tsx'))
  *   { path: 'urunler', ...page('pages/Listing', { seo: () => ({ title: 'Ürünler' }) }) }
+ *   { path: 'urun/:slug', ...page('pages/Product', { load: ({ params }) => api.product(params.slug), seo: ({ data }) => ({ title: data.title }) }) }
  */
-export function createPages(modules: Record<string, Loader>) {
+export function createPages(modules: Record<string, ModuleLoader>) {
   return function page(
     id: string,
-    options: { name?: string; keyBy?: string; seo?: (ctx: SeoContext) => Seo } = {},
+    // oxlint-disable-next-line typescript/no-explicit-any -- her sayfa kendi veri türünü bilir
+    options: { name?: string; keyBy?: string; seo?: (ctx: SeoContext<any>) => Seo; load?: Loader; key?: string } = {},
   ): Pick<RouteObject, 'element' | 'handle'> {
     const importer = modules[`./${id}.tsx`]
     if (!importer) throw new Error(`SeyoJs: "${id}" sayfası bulunamadı`)
@@ -89,46 +132,90 @@ export function createPages(modules: Record<string, Loader>) {
       }
       return p
     }
-    const handle: Handle = { seo: options.seo, module: id, load }
-    return { element: <Page id={id} name={options.name ?? 'default'} keyBy={options.keyBy} />, handle }
+    const key = options.load ? (options.key ?? id) : undefined
+    const handle: Handle = { seo: options.seo, module: id, code: load, load: options.load, key }
+    return { element: <Page id={id} name={options.name ?? 'default'} keyBy={options.keyBy} dataKey={key} />, handle }
   }
 }
 
-/** Kod bölünmeyen (ilk pakette gelen) sayfalar için SEO tanımı */
-export const seo = (fn: (ctx: SeoContext) => Seo): Pick<RouteObject, 'handle'> => ({ handle: { seo: fn } satisfies Handle })
+/**
+ * Kod bölünmeyen (ilk pakette gelen) rotalar için SEO tanımı. Veri de yüklenecekse anahtar zorunludur;
+ * bileşen veriyi o anahtarla okur:
+ *
+ *   { element: <Layout />, ...seo(layoutSeo, { load: loadMenu, key: 'layout' }), children: [...] }   →   useData('layout')
+ */
+// oxlint-disable-next-line typescript/no-explicit-any -- her rota kendi veri türünü bilir
+export const seo = (fn: (ctx: SeoContext<any>) => Seo, options?: { load: Loader; key: string }): Pick<RouteObject, 'handle'> => ({
+  handle: { seo: fn, load: options?.load, key: options?.key } satisfies Handle,
+})
 
 export interface Resolved {
-  seo: Seo
+  /** Birleştirilmiş SEO bilgisi (ilk okunduğunda hesaplanır; veri yükleyicisi olan rotalarda veri verilmiş olmalıdır) */
+  readonly seo: Seo
   /** Eşleşen sayfaların kod dosyaları */
   modules: string[]
+  /** Eşleşen rotalardan en az birinin veri yükleyicisi var mı? */
+  hasLoaders: boolean
+  /** En içteki veri yükleyicinin anahtarı */
+  innermost?: string
   preload: () => Promise<unknown>
+  /** Veri yükleyicileri çalıştırır (yalnızca sunucuda çağrılır) */
+  load: (headers?: Record<string, string | undefined>) => Promise<PageData>
 }
 
 /** Adrese karşılık gelen sayfaları bulur; SEO bilgisini dıştan içe birleştirir */
-export function resolve(app: App, url: URL, origin: string): Resolved {
+export function resolve(app: App, url: URL, origin: string, data: PageData = {}): Resolved {
   const matches = matchRoutes(app.routes, url.pathname) ?? []
   const abs = (path: string) => origin + path
-  let merged: Seo = {}
   const handles = matches.map((m) => ({ handle: m.route.handle as Handle | undefined, params: m.params }))
-  for (const { handle, params } of handles) {
-    if (handle?.seo) merged = { ...merged, ...handle.seo({ params, url, abs }) }
-  }
+  const loaders = handles.filter(({ handle }) => handle?.load && handle.key)
+  let merged: Seo | undefined
   return {
-    seo: merged,
+    get seo() {
+      if (!merged) {
+        merged = {}
+        for (const { handle, params } of handles) {
+          if (handle?.seo) merged = { ...merged, ...handle.seo({ params, url, abs, data: handle.key ? data[handle.key] : undefined }) }
+        }
+      }
+      return merged
+    },
     modules: handles.flatMap(({ handle }) => (handle?.module ? [handle.module] : [])),
-    preload: () => Promise.all(handles.map(({ handle }) => handle?.load?.())),
+    hasLoaders: loaders.length > 0,
+    innermost: loaders.at(-1)?.handle?.key,
+    preload: () => Promise.all(handles.map(({ handle }) => handle?.code?.())),
+    // Yükleyiciler birbirini beklemez: hepsi aynı anda çalışır
+    load: async (headers = {}) =>
+      Object.fromEntries(await Promise.all(loaders.map(async ({ handle, params }) => [handle!.key!, await handle!.load!({ params, url, abs, headers })] as const))),
   }
 }
 
+/** Tarayıcıda: bir adresin verisini sunucudan ister. Kısa süreli bellek, bağlantı ön yüklemesiyle tıklamayı birleştirir */
+const dataRequests = new Map<string, { at: number; promise: Promise<PageData> }>()
+export function fetchData(path: string): Promise<PageData> {
+  const hit = dataRequests.get(path)
+  if (hit && Date.now() - hit.at < 15000) return hit.promise
+  const promise = fetch(`/__seyo/data?path=${encodeURIComponent(path)}`, { headers: { accept: 'application/json' } })
+    .then((response) => {
+      if (!response.ok) throw new Error(`SeyoJs: veri alınamadı (${response.status})`)
+      return response.json() as Promise<{ data: PageData }>
+    })
+    .then((body) => body.data)
+  promise.catch(() => dataRequests.delete(path))
+  dataRequests.set(path, { at: Date.now(), promise })
+  if (dataRequests.size > 50) dataRequests.delete(dataRequests.keys().next().value!)
+  return promise
+}
+
 /** Sayfa değiştikçe başlığı, SEO etiketlerini ve <html> sınıfını günceller */
-function HeadSync({ app, origin, location }: { app: App; origin: string; location: Location }) {
+function HeadSync({ app, origin, location, data }: { app: App; origin: string; location: Location; data: PageData }) {
   const navigate = useNavigate()
   const first = useRef(true)
   const key = location.pathname + location.search
 
   useLayoutEffect(() => {
     const url = new URL(key, origin)
-    const { seo: current } = resolve(app, url, origin)
+    const { seo: current } = resolve(app, url, origin, data)
     if (current.redirect) {
       navigate(current.redirect, { replace: true })
       return
@@ -137,7 +224,7 @@ function HeadSync({ app, origin, location }: { app: App; origin: string; locatio
     // İlk açılışta etiketleri sunucu zaten yazdı
     if (first.current) first.current = false
     else applyHead(headOf(app.site, current, url, origin))
-  }, [app, key, navigate, origin])
+  }, [app, key, navigate, origin, data])
 
   // Yeni sayfaya geçince en üste dön; filtre gibi yalnızca sorgu değişikliklerinde yerinde kal
   const scrolledFor = useRef(location.pathname)
@@ -153,25 +240,39 @@ function HeadSync({ app, origin, location }: { app: App; origin: string; locatio
 
 /**
  * Uygulamanın kökü: sunucuda StaticRouter, tarayıcıda BrowserRouter içinde çizilir.
- * Başka bir sayfaya geçerken, yeni sayfanın kodu inene dek eski sayfa ekranda kalır;
+ * Başka bir sayfaya geçerken, yeni sayfanın kodu ve (varsa) verisi gelene dek eski sayfa ekranda kalır;
  * boş ekran ya da "yükleniyor" yazısı görünmez.
  */
-export function Root({ app, origin }: { app: App; origin: string }) {
+export function Root({ app, origin, data: initial = {} }: { app: App; origin: string; data?: PageData }) {
   const location = useLocation()
-  const [shown, setShown] = useState(location)
-  // Aynı sayfada yalnızca sorgu değiştiyse (filtre, sıralama) beklemeye gerek yok
-  if (location !== shown && location.pathname === shown.pathname) setShown(location)
+  const [shown, setShown] = useState({ location, data: initial })
+  const target = location.pathname + location.search
+  const current = shown.location.pathname + shown.location.search
+  const next = useMemo(() => resolve(app, new URL(target, origin), origin), [app, origin, target])
+
+  // Beklemeye gerek olmayan geçişler: aynı adres (yalnızca # ya da durum değişti) ya da
+  // aynı sayfada, veri yükleyicisi olmayan sorgu değişikliği (filtre, sıralama)
+  if (location !== shown.location && (target === current || (location.pathname === shown.location.pathname && !next.hasLoaders))) {
+    setShown({ location, data: shown.data })
+  }
 
   useEffect(() => {
-    if (location.pathname === shown.pathname) return
+    if (location === shown.location) return
     let cancelled = false
-    const show = () => !cancelled && setShown(location)
-    // Kod inemezse (bağlantı koptu) yine de geç: hata sınırı devreye girer
-    resolve(app, new URL(location.pathname, origin), origin).preload().then(show, show)
+    Promise.all([next.preload(), next.hasLoaders ? fetchData(target) : {}]).then(
+      ([, data]) => !cancelled && setShown({ location, data }),
+      () => {
+        if (cancelled) return
+        // Veri alınamadıysa sayfayı sunucudan iste (hata sayfasını da sunucu çizer);
+        // yalnızca kod inemediyse yine de geç: hata sınırı devreye girer
+        if (next.hasLoaders) window.location.assign(target)
+        else setShown({ location, data: {} })
+      },
+    )
     return () => {
       cancelled = true
     }
-  }, [app, origin, location, shown.pathname])
+  }, [location, shown.location, next, target])
 
   // Bağlantı ön yükleme: fare üstüne gelince, dokununca ya da klavyeyle odaklanınca hedef sayfanın
   // kodu indirilir; tıklama geldiğinde sayfa beklemeden açılır. Veri tasarrufu açıksa yapılmaz.
@@ -182,7 +283,10 @@ export function Root({ app, origin }: { app: App; origin: string }) {
       const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
       if (!link || link.origin !== window.location.origin || link.target || link.hasAttribute('download') || seen.has(link.pathname)) return
       seen.add(link.pathname)
-      void resolve(app, new URL(link.href), origin).preload().catch(() => seen.delete(link.pathname))
+      const found = resolve(app, new URL(link.href), origin)
+      void found.preload().catch(() => seen.delete(link.pathname))
+      // Verisi sunucudan gelen sayfada veri de önceden istenir (kısa süre saklanır, tıklama onu kullanır)
+      if (found.hasLoaders) void fetchData(link.pathname + link.search).catch(() => seen.delete(link.pathname))
     }
     const options = { passive: true, capture: true }
     document.addEventListener('pointerover', warm, options)
@@ -195,12 +299,16 @@ export function Root({ app, origin }: { app: App; origin: string }) {
     }
   }, [app, origin])
 
-  const element = useRoutes(app.routes, shown)
+  const element = useRoutes(app.routes, shown.location)
+  const innermost = useMemo(() => resolve(app, new URL(current, origin), origin).innermost, [app, origin, current])
+  const context = useMemo(() => ({ data: shown.data, innermost }), [shown.data, innermost])
   const Shell = app.shell
   return (
-    <Shell>
-      <HeadSync app={app} origin={origin} location={shown} />
-      {element}
-    </Shell>
+    <DataContext.Provider value={context}>
+      <Shell>
+        <HeadSync app={app} origin={origin} location={shown.location} data={shown.data} />
+        {element}
+      </Shell>
+    </DataContext.Provider>
   )
 }

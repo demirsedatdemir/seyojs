@@ -7,8 +7,8 @@ description: SeyoJs ile site kurma ve geliştirme rehberi (SEO için yapılmış
 
 SeyoJs, React 19 + Vite + react-router üzerine kurulu, **SEO için yapılmış** bir sunucuda çizim (SSR) çerçevesidir.
 Her sayfa sunucuda hazır HTML olarak üretilir; başlık, açıklama, canonical, yapılandırılmış veri, durum kodu
-ve yönlendirme sayfa başına tek bir işlevle tanımlanır. Next.js değildir: dosya tabanlı yönlendirme, sunucu
-bileşenleri ya da `getServerSideProps` yoktur.
+ve yönlendirme sayfa başına tek bir işlevle tanımlanır; veri, sayfa çizilmeden önce sunucuda **veri yükleyici**
+(`load`) ile çekilir. Next.js değildir: dosya tabanlı yönlendirme ve sunucu bileşenleri yoktur.
 
 Ayrıntılı API: [reference.md](reference.md). Sık yapılan işlerin tarifleri: [recipes.md](recipes.md).
 
@@ -36,6 +36,7 @@ seyo.config.js          Ayarlar (gizli olmayanlar). Gizliler .env içinde
 vite.config.ts          plugins: [react(), seyo()]   ← seyo() zorunlu
 src/app.tsx             defineApp: site bilgisi, rotalar, sitemap, robots, akışlar
 src/seo.ts              Sayfaların SEO işlevleri (öneri; app.tsx içinde de olabilir)
+src/api.ts              Veri kaynağı: arka uç çağrıları (öneri; yalnızca yükleyicilerden çağrılır)
 src/entry-client.tsx    hydrate(app) + stil içe aktarımı
 src/entry-server.tsx    export default createRenderer(app)
 src/pages/*.tsx         Sayfalar (her biri ayrı pakete bölünür)
@@ -63,6 +64,31 @@ routes: [{
 - Bir dosyadan adlandırılmış bileşen: `page('panel/seller', { name: 'Orders' })`.
 - Sayfayı `sitemap()` listesine de ekle (dizine girecekse) ve bir yerden `<Link>` ile bağlantı ver.
 
+## Veri yüklemek (arka uç, veritabanı)
+
+```tsx
+// src/app.tsx
+{ path: 'urun/:slug', ...page('pages/Product', { load: ({ params }) => api.product(params.slug), seo: productSeo, keyBy: 'slug' }) }
+
+// src/pages/Product.tsx
+const product = useData<Product | null>()        // yükleyicinin döndürdüğü değer
+
+// src/seo.ts
+export const productSeo = ({ data }: SeoContext<Product | null>): Seo =>
+  data ? { title: data.title } : { title: 'Bulunamadı', status: 404, noindex: true }
+```
+
+- Yükleyici **yalnızca sunucuda** çalışır: ilk açılışta sayfayla birlikte, sayfa geçişlerinde tarayıcının
+  `/__seyo/data` isteğiyle. Bileşenin içinde `fetch` + `useEffect` ile çekilen veri HTML'e girmez; SEO'ya yaramaz.
+- Bulunamayan kayıt için yükleyici `null` döndürür, 404'ü SEO işlevi verir. Yükleyici hata fırlatırsa sayfa 500 olur.
+- Dönen değer JSON'a çevrilebilir olmalı ve **HTML'e açık yazılır**: yalnızca sayfanın gösterdiği alanları döndür,
+  gizli alan (e-posta, maliyet, iç kimlik) döndürme.
+- Sorgu parametresi değişince (`?sayfa=2`) yükleyici yeniden çalışır: sayfalama ve filtreleme sunucuda yapılabilir.
+- Kişiye özel veri: `load: ({ headers }) => api.orders(headers.cookie)`; sayfaya `noindex` ver (önbelleğe girmez).
+- Yerleşimin (menü, alt bilgi) verisi: `{ element: <Layout />, ...seo(layoutSeo, { load: loadMenu, key: 'layout' }) }`
+  ve bileşende `useData('layout')`.
+- `sitemap` ve `feeds` işlevleri de `async` olabilir (adresleri arka uçtan almak için).
+
 ## SEO işlevi
 
 ```ts
@@ -81,7 +107,8 @@ export const productSeo = ({ params, url, abs }: SeoContext): Seo => {
 ```
 
 İşlev hem sunucuda (ilk HTML) hem tarayıcıda (sayfa geçişi) çalışır: **saf ve eşzamanlı** olmalı, iki tarafta
-aynı sonucu vermeli. `window`, `document`, `localStorage`, tarih/rastgele değer kullanma.
+aynı sonucu vermeli. `window`, `document`, `localStorage`, tarih/rastgele değer kullanma; içinde veri çekme.
+Veri gerekiyorsa rotaya `load` ver ve `ctx.data` ile oku.
 
 ## Uyulması gereken kurallar
 
@@ -106,9 +133,9 @@ aynı sonucu vermeli. `window`, `document`, `localStorage`, tarih/rastgele değe
 
 ## Bilinen sınırlar (kullanıcıya açıkça söyle)
 
-- **İstek başına veri yükleyici (loader) yok.** Sunucu çizimi eşzamanlıdır; sayfa ve SEO işlevleri veriyi
-  modüllerden (derleme anında bilinen veri) okur. Arka uçtan istek başına veri çekmek gerekiyorsa bu özellik
-  SeyoJs'e eklenmelidir; `useEffect` ile çekilen veri HTML'e girmez ve SEO'ya yaramaz.
+- **Veri yazma (form gönderme, sepet güncelleme) için hazır bir yol yok.** Bunlar tarayıcıdan doğrudan arka uca
+  `fetch` ile yapılır; ardından sayfadaki veriyi tazelemek için yeniden yönlenmek (ya da sayfayı yenilemek) gerekir.
+- Yükleyicinin kodu tarayıcı paketine de girer (orada hiç çalışmaz): anahtarları koda yazma, `process.env` ile oku.
 - Sayfa önbelleği, hız ölçümleri ve tarama kaydı sunucu belleğindedir (tek süreç; yeniden başlayınca sıfırlanır).
 - Akış (streaming) çizim, sunucu bileşenleri ve orta katman (middleware) yoktur.
 

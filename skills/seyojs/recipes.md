@@ -1,6 +1,30 @@
 # SeyoJs tarifleri
 
+## Arka uçtan veri: ürün sayfası
+
+```ts
+// src/api.ts — yalnızca yükleyicilerden çağrılır
+const API = process.env.API_URL
+export async function product(slug: string | undefined): Promise<Product | null> {
+  const response = await fetch(`${API}/products/${encodeURIComponent(slug ?? '')}`)
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(`API ${response.status}`)        // sayfa 500 döner
+  const p = await response.json()
+  return { id: p.id, slug: p.slug, title: p.title, price: p.price }   // yalnızca sayfanın gösterdiği alanlar
+}
+```
+
+```tsx
+// src/app.tsx
+{ path: 'urun/:slug', ...page('pages/Product', { load: ({ params }) => api.product(params.slug), seo: productSeo, keyBy: 'slug' }) }
+```
+
+Sunucuda sayfalama: `load: ({ url }) => api.products({ page: Number(url.searchParams.get('sayfa')) || 1 })`.
+Sitemap'i arka uçtan almak: `sitemap: async () => (await api.allSlugs()).map((s) => ({ path: `/urun/${s.slug}`, lastmod: s.updatedAt }))`.
+
 ## Bulunamayan, taşınan ve kaldırılan içerik
+
+Aşağıdaki `item`, veri yükleyiciden (`ctx.data`) ya da modüldeki veriden gelir.
 
 ```ts
 if (!item) return { title: 'Bulunamadı', status: 404, noindex: true }

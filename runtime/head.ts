@@ -36,9 +36,11 @@ export interface Seo {
   htmlClass?: string
 }
 
-export interface SeoContext {
+export interface SeoContext<T = unknown> {
   params: Record<string, string | undefined>
   url: URL
+  /** Bu rotanın veri yükleyicisinin (`load`) döndürdüğü veri; yükleyici yoksa undefined */
+  data: T
   /** Yolu tam adrese çevirir: abs('/urunler') → https://site.com/urunler */
   abs: (path: string) => string
 }

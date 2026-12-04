@@ -8,7 +8,7 @@ export default function Layout() {
           Sitem
         </Link>
         <nav aria-label="Ana menü">
-          <Link to="/hakkinda">Hakkında</Link>
+          <Link to="/notlar">Notlar</Link> · <Link to="/hakkinda">Hakkında</Link>
         </nav>
       </header>
       <main className="main">

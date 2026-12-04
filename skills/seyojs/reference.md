@@ -4,7 +4,7 @@
 
 | Yol | İçerik |
 |---|---|
-| `seyojs` | `defineApp`, `createPages`, `seo`, `merchantFeed`, türler: `App`, `Seo`, `SeoContext`, `Site`, `SitemapEntry`, `MerchantItem` |
+| `seyojs` | `defineApp`, `createPages`, `seo`, `useData`, `merchantFeed`, türler: `App`, `Seo`, `SeoContext`, `Site`, `SitemapEntry`, `Loader`, `LoadContext`, `MerchantItem` |
 | `seyojs/client` | `hydrate(app)` |
 | `seyojs/server` | `createRenderer(app)` |
 | `seyojs/config` | `defineConfig(config)` |
@@ -17,10 +17,10 @@ interface App {
   site: Site
   routes: RouteObject[]                         // react-router rota nesneleri
   shell: ComponentType<{ children: ReactNode }> // sağlayıcılar, hata sınırı
-  sitemap: () => SitemapEntry[]
+  sitemap: () => SitemapEntry[] | Promise<SitemapEntry[]>
   sitemapSize?: number                          // dosya başına adres; varsayılan 25.000 (aşılınca dizin olur)
   disallow: string[]                            // robots.txt Disallow satırları
-  feeds?: Record<string, (abs: (path: string) => string) => string>   // '/feeds/google.xml' → XML
+  feeds?: Record<string, (abs: (path: string) => string) => string | Promise<string>>   // '/feeds/google.xml' → XML
 }
 
 interface Site {
@@ -46,12 +46,38 @@ interface SitemapEntry {
 
 ```ts
 const page = createPages(import.meta.glob('./pages/*.tsx'))
-page(id: string, options?: { name?: string; keyBy?: string; seo?: (ctx: SeoContext) => Seo })
+page(id: string, options?: { name?: string; keyBy?: string; seo?: (ctx: SeoContext<T>) => Seo; load?: Loader<T>; key?: string })
 //  → { element, handle }  (rota nesnesine yayılır)
-seo(fn)  // kod bölünmeyen, `element` ile verilen rota için → { handle }
+seo(fn, options?: { load: Loader; key: string })  // kod bölünmeyen, `element` ile verilen rota için → { handle }
 ```
 
 İç içe rotalarda SEO bilgisi dıştan içe birleştirilir (içteki alan dıştakini ezer).
+
+## Veri yükleyici
+
+```ts
+type Loader<T> = (ctx: LoadContext) => T | Promise<T>
+interface LoadContext {
+  params: Record<string, string | undefined>
+  url: URL                                          // sorgu parametreleri: url.searchParams
+  abs: (path: string) => string
+  headers: Record<string, string | undefined>       // isteğin başlıkları; paylaşılan (önbelleğe giren) istekte boştur
+}
+useData<T>(key?: string): T
+```
+
+| Davranış | Açıklama |
+|---|---|
+| Nerede çalışır | Yalnızca sunucuda. İlk açılışta sayfa çizilmeden önce; sayfa geçişinde `GET /__seyo/data?path=…` ile |
+| Anahtar | `page()` için sayfa kimliği (ör. `pages/Product`), `key` ile değiştirilebilir; `seo()` için `key` zorunlu |
+| `useData()` | `page()` bileşeninin içinde anahtarsız: o sayfanın verisi. Başka yerde anahtarla: `useData('layout')` |
+| Birden çok yükleyici | Eşleşen bütün rotaların yükleyicileri aynı anda çalışır |
+| Sayfa geçişi | Kod ve veri gelene dek eski sayfa ekranda kalır; veri alınamazsa sayfa sunucudan baştan istenir |
+| Sorgu değişimi | Yükleyicisi olan rotada `?a=b` değişince veri yeniden istenir; yükleyicisi olmayanda beklenmez |
+| Ön yükleme | Bağlantının üstüne gelince kodla birlikte veri de istenir (15 sn saklanır) |
+| Önbellek | Sayfalarla aynı kurallar (`cache.ttl`, `noindex`, oturum çerezi); `/__seyo/purge` ikisini birlikte siler |
+| Hata | Yükleyici hata fırlatırsa sayfa 500 döner |
+| Veri HTML'de | `window.__SEYO__.data` içinde açık durur: gizli alan döndürme |
 
 ## `Seo`
 
@@ -117,6 +143,7 @@ export default defineConfig({ … })
 | `/robots.txt` | `app.disallow` + sitemap adresi |
 | `app.feeds` içindeki yollar | XML akışlar |
 | `/<indexNowKey>.txt` | IndexNow doğrulama dosyası |
+| `GET /__seyo/data?path=/yol` | Bir adresin veri yükleyici çıktısı (JSON); sayfa geçişlerinde tarayıcı ister |
 | `POST /__seyo/vitals` | Tarayıcının gönderdiği hız ölçümleri (herkese açık, sıkı denetimli) |
 | `POST /__seyo/purge` | `Authorization: Bearer <SEYO_PURGE_TOKEN>`; gövde `{ "paths": ["/urun/x"] }` ya da `{ "all": true }`. Yollar IndexNow ile de bildirilir (`"notify": false` kapatır) |
 | `GET /__seyo/stats` | Aynı anahtarla: hız ölçümleri (75. yüzdelik), bot ziyaretleri, botların hata aldığı adresler |

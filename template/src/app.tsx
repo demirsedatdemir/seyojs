@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { createPages, defineApp, seo } from 'seyojs'
 import Layout from './components/Layout'
 import Home from './pages/Home'
-import { aboutSeo, homeSeo, notFoundSeo, sitemap } from './seo'
+import { listNotes } from './api'
+import { aboutSeo, homeSeo, notesSeo, notFoundSeo, sitemap } from './seo'
 
 // Sayfalar ayrı paketlere bölünür ve açıldıklarında iner. Ana sayfa ilk pakette gelir (aşağıda `seo(...)`).
 const page = createPages(import.meta.glob(['./pages/*.tsx', '!./pages/Home.tsx']))
@@ -31,6 +32,8 @@ export default defineApp({
       children: [
         { index: true, element: <Home />, ...seo(homeSeo) },
         { path: 'hakkinda', ...page('pages/About', { seo: aboutSeo }) },
+        // Veri yükleyici (`load`) sayfa çizilmeden önce sunucuda çalışır; sayfa veriyi useData() ile okur
+        { path: 'notlar', ...page('pages/Notes', { load: () => listNotes(), seo: notesSeo }) },
         { path: '*', ...page('pages/NotFound', { seo: notFoundSeo }) },
       ],
     },

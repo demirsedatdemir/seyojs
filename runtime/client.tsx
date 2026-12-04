@@ -2,11 +2,11 @@
 import { StrictMode } from 'react'
 import { hydrateRoot } from 'react-dom/client'
 import { BrowserRouter, matchRoutes } from 'react-router'
-import { resolve, Root, type App } from './index'
+import { resolve, Root, type App, type PageData } from './index'
 
 declare global {
   interface Window {
-    __SEYO__?: { origin: string; vitals?: { endpoint: string; sample: number } }
+    __SEYO__?: { origin: string; data?: PageData; vitals?: { endpoint: string; sample: number } }
   }
 }
 
@@ -18,7 +18,8 @@ export async function hydrate(app: App) {
     document.getElementById('root')!,
     <StrictMode>
       <BrowserRouter>
-        <Root app={app} origin={origin} />
+        {/* Sunucunun yüklediği veri HTML ile birlikte gelir: ilk çizim sunucununkiyle aynı olur */}
+        <Root app={app} origin={origin} data={window.__SEYO__?.data} />
       </BrowserRouter>
     </StrictMode>,
   )

@@ -11,6 +11,7 @@ React 19 · Vite 8 · react-router 8 · Node.js 22+
 ## What you get
 
 - **Server rendering + hydration**: content arrives in the HTML, then the page becomes interactive.
+- **Data loaders**: fetch from your backend on the server before rendering; client navigations request only the data.
 - **One SEO function per page**: title, description, canonical, Open Graph, JSON-LD, hreflang, 404/410, 301.
 - **`seyo check`**: crawls the built site and audits it against Google's published rules; errors fail the build pipeline.
 - **Sitemap** with `lastmod` and images, turning into a sitemap index past 25,000 URLs. **robots.txt**.
@@ -57,7 +58,8 @@ export default defineApp({
       element: <Layout />,
       children: [
         { index: true, element: <Home />, ...seo(() => ({})) },
-        { path: 'product/:slug', ...page('pages/Product', { seo: ({ params }) => ({ title: params.slug }) }) },
+        // `load` runs on the server before rendering; the page reads it with useData(), the SEO function with `data`
+        { path: 'product/:slug', ...page('pages/Product', { load: ({ params }) => api.product(params.slug), seo: ({ data }) => ({ title: data.title }) }) },
         { path: '*', ...page('pages/NotFound', { seo: () => ({ title: 'Not found', status: 404, noindex: true }) }) },
       ],
     },
@@ -88,7 +90,7 @@ The documentation doubles as a **Claude skill** (`skills/seyojs/`). `seyo init` 
 
 ## Known limits
 
-- **No per-request data loader yet.** Server rendering is synchronous; pages read their data from modules.
+- **No built-in way to write data** (forms, cart updates): call your backend from the browser, then navigate to refresh the page's data.
 - The cache, speed measurements and crawl log live in the memory of a single process.
 - No streaming rendering, server components or middleware.
 

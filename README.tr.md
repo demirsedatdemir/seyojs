@@ -11,6 +11,7 @@ React 19 · Vite 8 · react-router 8 · Node.js 22+
 ## Neler var
 
 - **Sunucuda çizim + devralma (SSR + hydration)**: içerik HTML'in içinde gelir, sayfa sonra etkileşimli olur.
+- **Veri yükleyici**: veri, sayfa çizilmeden önce sunucuda arka uçtan çekilir; sayfa geçişlerinde yalnızca veri istenir.
 - **Sayfa başına SEO işlevi**: başlık, açıklama, canonical, Open Graph, JSON-LD, hreflang, 404/410, 301.
 - **`seyo check`**: derlenmiş siteyi gezip Google'ın kurallarına göre denetler; hata varsa yayın hattını durdurur.
 - **Sitemap**: `lastmod`, görseller, 25.000 adresi aşınca kendiliğinden dizin. **robots.txt**.
@@ -57,7 +58,8 @@ export default defineApp({
       element: <Layout />,
       children: [
         { index: true, element: <Home />, ...seo(() => ({})) },
-        { path: 'urun/:slug', ...page('pages/Product', { seo: ({ params }) => ({ title: params.slug }) }) },
+        // `load` sayfa çizilmeden önce sunucuda çalışır; sayfa useData() ile, SEO işlevi `data` ile okur
+        { path: 'urun/:slug', ...page('pages/Product', { load: ({ params }) => api.product(params.slug), seo: ({ data }) => ({ title: data.title }) }) },
         { path: '*', ...page('pages/NotFound', { seo: () => ({ title: 'Bulunamadı', status: 404, noindex: true }) }) },
       ],
     },
@@ -86,7 +88,7 @@ Belgeler aynı zamanda bir **Claude becerisidir** (`skills/seyojs/`). `seyo init
 
 ## Bilinen sınırlar
 
-- **İstek başına veri yükleyici henüz yok.** Sunucu çizimi eşzamanlıdır; sayfalar veriyi modüllerden okur.
+- **Veri yazma (form, sepet güncelleme) için hazır bir yol yok:** arka uç tarayıcıdan çağrılır, ardından veriyi tazelemek için yeniden yönlenilir.
 - Önbellek, hız ölçümleri ve tarama kaydı tek sürecin belleğindedir.
 - Akış (streaming) çizim, sunucu bileşenleri ve orta katman yoktur.
 

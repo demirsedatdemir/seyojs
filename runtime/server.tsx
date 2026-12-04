@@ -2,7 +2,7 @@
 import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router'
 import { escapeHtml, headOf, headToHtml } from './head'
-import { resolve, Root, type App } from './index'
+import { resolve, Root, type App, type PageData } from './index'
 
 export interface Rendered {
   status: number
@@ -17,13 +17,22 @@ export interface Rendered {
   modules: string[]
   /** Sunucu bu sayfayı önbelleğe alabilir mi? */
   cacheable: boolean
+  /** Veri yükleyicilerin verisi; tarayıcıya HTML ile birlikte gönderilir */
+  data: PageData
+}
+
+/** İsteğe özgü bilgi: veri yükleyicilere aktarılır */
+export interface RenderContext {
+  headers?: Record<string, string | undefined>
 }
 
 export function createRenderer(app: App) {
   return {
-    async render(path: string, origin: string): Promise<Rendered> {
+    async render(path: string, origin: string, context: RenderContext = {}): Promise<Rendered> {
       const url = new URL(path, origin)
-      const found = resolve(app, url, origin)
+      // Önce veri: SEO bilgisi (başlık, durum kodu, yönlendirme) veriye bağlı olabilir
+      const data = await resolve(app, url, origin).load(context.headers)
+      const found = resolve(app, url, origin, data)
       const base = {
         lang: app.site.lang,
         htmlClass: found.seo.htmlClass ?? '',
@@ -32,16 +41,25 @@ export function createRenderer(app: App) {
         fonts: app.site.preloadFonts ?? [],
         modules: found.modules,
         cacheable: found.seo.cache ?? !found.seo.noindex,
+        data,
       }
       if (found.seo.redirect) return { ...base, status: 301, redirect: found.seo.redirect, head: '', body: '' }
 
       await found.preload()
       const body = renderToString(
         <StaticRouter location={url.pathname + url.search}>
-          <Root app={app} origin={origin} />
+          <Root app={app} origin={origin} data={data} />
         </StaticRouter>,
       )
       return { ...base, status: found.seo.status ?? 200, head: headToHtml(headOf(app.site, found.seo, url, origin)), body }
+    },
+
+    /** Yalnızca veri: tarayıcı sayfa geçişlerinde bunu ister (/__seyo/data). Sayfa çizilmez */
+    async data(path: string, origin: string, context: RenderContext = {}): Promise<{ data: PageData; cacheable: boolean }> {
+      const url = new URL(path, origin)
+      const data = await resolve(app, url, origin).load(context.headers)
+      const { seo } = resolve(app, url, origin, data)
+      return { data, cacheable: (seo.cache ?? !seo.noindex) && !seo.redirect && (seo.status ?? 200) === 200 }
     },
 
     /**
@@ -49,8 +67,8 @@ export function createRenderer(app: App) {
      * /sitemap-1.xml, /sitemap-2.xml… adreslerinden verilir (`part`). Olmayan parça için undefined döner.
      * changefreq ve priority yazılmaz: Google ikisini de yok sayar; önemli olan doğru lastmod'dur.
      */
-    sitemap(origin: string, part?: number) {
-      const entries = app.sitemap()
+    async sitemap(origin: string, part?: number) {
+      const entries = await app.sitemap()
       const size = Math.min(app.sitemapSize ?? 25000, 50000)
       const count = Math.ceil(entries.length / size)
       const header = '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -88,7 +106,7 @@ export function createRenderer(app: App) {
     /** Tanımlı akış yolları */
     feeds: Object.keys(app.feeds ?? {}),
 
-    feed(path: string, origin: string) {
+    async feed(path: string, origin: string) {
       return app.feeds?.[path]?.((p) => origin + p)
     },
 
