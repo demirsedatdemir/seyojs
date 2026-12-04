@@ -1,0 +1,148 @@
+# SeyoJs API başvurusu
+
+## İçe aktarma yolları
+
+| Yol | İçerik |
+|---|---|
+| `seyojs` | `defineApp`, `createPages`, `seo`, `merchantFeed`, türler: `App`, `Seo`, `SeoContext`, `Site`, `SitemapEntry`, `MerchantItem` |
+| `seyojs/client` | `hydrate(app)` |
+| `seyojs/server` | `createRenderer(app)` |
+| `seyojs/config` | `defineConfig(config)` |
+| `seyojs/vite` | `seyo()` Vite eklentisi |
+
+## `defineApp(app: App)`
+
+```ts
+interface App {
+  site: Site
+  routes: RouteObject[]                         // react-router rota nesneleri
+  shell: ComponentType<{ children: ReactNode }> // sağlayıcılar, hata sınırı
+  sitemap: () => SitemapEntry[]
+  sitemapSize?: number                          // dosya başına adres; varsayılan 25.000 (aşılınca dizin olur)
+  disallow: string[]                            // robots.txt Disallow satırları
+  feeds?: Record<string, (abs: (path: string) => string) => string>   // '/feeds/google.xml' → XML
+}
+
+interface Site {
+  name: string          // başlıkların sonuna eklenir: "Sayfa — name"
+  title: string         // başlığı olmayan sayfanın (ana sayfa) tam başlığı
+  description: string   // açıklaması olmayan sayfanın açıklaması
+  lang: string          // <html lang>
+  locale: string        // og:locale, ör. tr_TR
+  themeColor: string
+  image?: string        // kendi görseli olmayan sayfaların paylaşım görseli
+  icon?: string         // favicon adresi (data: olabilir)
+  preloadFonts?: string[]  // proje köküne göre yol, ör. 'src/fonts/a.woff2' (CSS'ten url() ile kullanılan dosya)
+}
+
+interface SitemapEntry {
+  path: string
+  lastmod?: string      // YYYY-AA-GG ya da tam ISO; yalnızca gerçek tarih
+  images?: string[]     // sayfadaki önemli görseller (görsel sitemap'i)
+}
+```
+
+## `createPages(modules)` ve `seo(fn)`
+
+```ts
+const page = createPages(import.meta.glob('./pages/*.tsx'))
+page(id: string, options?: { name?: string; keyBy?: string; seo?: (ctx: SeoContext) => Seo })
+//  → { element, handle }  (rota nesnesine yayılır)
+seo(fn)  // kod bölünmeyen, `element` ile verilen rota için → { handle }
+```
+
+İç içe rotalarda SEO bilgisi dıştan içe birleştirilir (içteki alan dıştakini ezer).
+
+## `Seo`
+
+| Alan | Açıklama |
+|---|---|
+| `title` | Sayfa adı; ` — site.name` eklenir. Verilmezse `site.title` |
+| `description` | Meta açıklama. Verilmezse `site.description` |
+| `canonical` | Asıl adres (yol). Verilmezse sayfanın yolu, sorgu parametreleri atılarak |
+| `noindex` | `<meta name="robots" content="noindex, follow">`; canonical yazılmaz, sayfa önbelleğe alınmaz |
+| `status` | HTTP durum kodu (404, 410…) |
+| `redirect` | 301 yapılacak yol; tarayıcıda sayfa geçişinde de uygulanır |
+| `image`, `imageWidth`, `imageHeight`, `imageAlt` | Open Graph görseli (yol ya da tam adres) |
+| `type` | `'website'` (varsayılan) ya da `'product'` |
+| `jsonLd` | schema.org nesneleri dizisi; her biri ayrı `<script type="application/ld+json">` olur |
+| `alternates` | Dil sürümleri: `{ tr: '/x', en: '/en/x', 'x-default': '/x' }` → hreflang |
+| `cache` | Sunucu önbelleğine alınsın mı? Varsayılan: `!noindex` |
+| `htmlClass` | `<html>` öğesine eklenecek sınıf |
+
+`SeoContext`: `{ params, url: URL, abs(path) → tam adres }`.
+
+## `merchantFeed({ title, link, description, items })`
+
+Google Merchant Center biçiminde RSS 2.0 üretir. `MerchantItem`: `id`, `title` (≤150), `description` (≤5000),
+`link`, `imageLink`, `additionalImageLinks?`, `availability` (`in_stock | out_of_stock | preorder | backorder`),
+`price`, `salePrice?`, `currency` (ISO 4217), `condition` (`new | refurbished | used`), `brand?`,
+`identifierExists?` (marka/barkod yoksa `false`), `productType?`, `shipping?: { country, price }`.
+İndirimli üründe `price` eski fiyat, `salePrice` geçerli fiyattır.
+
+```ts
+feeds: { '/feeds/google.xml': (abs) => merchantFeed({ title: 'Site', link: abs('/'), description: '…', items }) }
+```
+
+## `seyo.config.js`
+
+```js
+import { defineConfig } from 'seyojs/config'
+export default defineConfig({ … })
+```
+
+| Ayar | Varsayılan | Ortam değişkeni | Açıklama |
+|---|---|---|---|
+| `siteUrl` | `''` | `SITE_URL` | Yayın adresi; boşsa isteğin adresi. Yayında mutlaka doldurulur |
+| `port` / `devPort` | 3000 / 5173 | `PORT` | |
+| `srcDir` | `'src'` | | `app.tsx` ve giriş dosyalarının klasörü |
+| `devStyles` | `[]` | | Geliştirmede `<link>` ile bağlanacak stiller, ör. `['/src/site.css']` |
+| `cache.ttl` | 60 | `SEYO_CACHE_TTL` | Sayfanın taze sayıldığı saniye; 0 önbelleği kapatır |
+| `cache.stale` | 3600 | `SEYO_CACHE_STALE` | Süre dolunca eski sayfanın verilebileceği saniye (arkada yenilenir) |
+| `cache.max` | 1000 | `SEYO_CACHE_MAX` | Bellekteki en çok sayfa |
+| `sessionCookie` | `'session'` | `SEYO_SESSION_COOKIE` | Bu çerezle gelen istek önbelleğe girmez |
+| `vitals.sample` | 1 | `SEYO_VITALS_SAMPLE` | Hız ölçümü gönderen ziyaretçi oranı; 0 kapatır |
+| `noindex` | false | `SEYO_NOINDEX=1` | Test ortamı: bütün yanıtlara `X-Robots-Tag: noindex, nofollow` |
+| `indexNowKey` | `''` | `SEYO_INDEXNOW_KEY` | 8–128 karakter; `/<anahtar>.txt` adresinden yayımlanır |
+| `inlineCss` | 0 | `SEYO_INLINE_CSS` | Bu bayttan küçük stil HTML'e gömülür; ölçmeden açma |
+| — | — | `SEYO_PURGE_TOKEN` | **Yalnızca `.env`**: yönetim uçlarının anahtarı |
+
+Öncelik: varsayılan ← `seyo.config.js` ← `.env` / `.env.local` ← kabuk ortam değişkeni.
+
+## Sunucunun kendi adresleri
+
+| Adres | Açıklama |
+|---|---|
+| `/sitemap.xml`, `/sitemap-N.xml` | `app.sitemap()` çıktısı; sınır aşılınca dizin + parçalar |
+| `/robots.txt` | `app.disallow` + sitemap adresi |
+| `app.feeds` içindeki yollar | XML akışlar |
+| `/<indexNowKey>.txt` | IndexNow doğrulama dosyası |
+| `POST /__seyo/vitals` | Tarayıcının gönderdiği hız ölçümleri (herkese açık, sıkı denetimli) |
+| `POST /__seyo/purge` | `Authorization: Bearer <SEYO_PURGE_TOKEN>`; gövde `{ "paths": ["/urun/x"] }` ya da `{ "all": true }`. Yollar IndexNow ile de bildirilir (`"notify": false` kapatır) |
+| `GET /__seyo/stats` | Aynı anahtarla: hız ölçümleri (75. yüzdelik), bot ziyaretleri, botların hata aldığı adresler |
+
+Yanıt başlığı `x-seyo-cache`: `HIT`, `STALE`, `MISS`, `BYPASS`. Sondaki `/` 301 ile kaldırılır.
+Önbellek anahtarı yol + sorgudur; `noindex` sayfalar ve oturum çerezli istekler önbelleğe girmez.
+
+## `seyo check` kuralları
+
+**Hata** (komut 1 ile çıkar): `baslik-yok`, `aciklama-yok`, `canonical-yok`, `canonical-goreli`, `canonical-hedef`,
+`h1-yok`, `gorsel-alt`, `gorsel-src`, `baglanti-kirik`, `jsonld-gecersiz`, `noindex-engelli`, `robots-engelli`,
+`sitemap-yonlenen`, `sitemap-durum`, `sitemap-noindex`, `sitemap-canonical`, `sitemap-tarih`, `soft-404`,
+`sunucu-hatasi`, `yol-bos`, `yol-eksik`, `urun-ad`, `urun-gorsel`, `urun-teklif`, `urun-fiyat`, `urun-para-birimi`,
+`urun-puan`, `akis-eksik-alan`, `akis-fiyat`, `akis-indirim`, `akis-baglanti`.
+
+**Uyarı**: `baslik-uzun` (>60), `aciklama-kisa` (<50), `aciklama-uzun` (>160), `h1-cok`, `baglanti-metni`,
+`baglanti-yonlenen`, `paylasim-gorseli`, `sitemap-eksik`, `yetim-sayfa`, `urun-aciklama`, `urun-stok`,
+`urun-kargo`, `urun-iade`, `akis-kimlik`, ayrıca birden çok sayfada aynı başlık/açıklama (`baslik-tekrar`, `aciklama-tekrar`).
+
+En sık görülenlerin çözümü:
+
+| Bulgu | Çözüm |
+|---|---|
+| `noindex-engelli` | Yolu `disallow` listesinden çıkar; `noindex` yeter |
+| `sitemap-eksik` | Sayfayı `sitemap()` listesine ekle ya da dizine girmeyecekse `noindex` ver |
+| `yetim-sayfa` | Sayfaya başka bir sayfadan `<Link>` ver |
+| `soft-404` | `*` rotasına `status: 404` veren SEO işlevi ekle |
+| `baslik-tekrar` | Sayfa numarası, filtre ya da ayırt edici bilgiyi başlığa ekle |
+| `paylasim-gorseli` | `site.image` (varsayılan) ya da sayfanın `image` alanını ver |

@@ -1,0 +1,10 @@
+# SeyoJs
+
+> SEO için yapılmış React SSR çerçevesi (React 19 + Vite + react-router). Sayfa başına SEO işlevi, yapılandırılmış veri, sitemap, ürün akışı, sayfa önbelleği ve SEO denetçisi içerir.
+
+## Belgeler
+
+- [Kurallar ve iş akışı](skills/seyojs/SKILL.md): proje yapısı, sayfa ekleme, uyulması gereken kurallar, bilinen sınırlar
+- [API başvurusu](skills/seyojs/reference.md): defineApp, Seo alanları, ayarlar, sunucu adresleri, denetçi kuralları
+- [Tarifler](skills/seyojs/recipes.md): 404/410/301, sayfalama ve filtreler, yapılandırılmış veri, görseller, önbellek
+- [README](README.md): kurulum ve genel bakış

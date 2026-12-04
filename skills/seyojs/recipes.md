@@ -1,0 +1,106 @@
+# SeyoJs tarifleri
+
+## Bulunamayan, taşınan ve kaldırılan içerik
+
+```ts
+if (!item) return { title: 'Bulunamadı', status: 404, noindex: true }
+if (item.removed) return { title: 'Yayından kaldırıldı', status: 410, noindex: true }   // dizinden düşer
+if (params.slug !== item.slug) return { redirect: `/urun/${item.slug}` }                // eski adres → 301
+```
+
+Satılan/tükenen ama sayfası açık kalacak ürün: 200 döner, başlığa durum eklenir,
+`offers.availability` `https://schema.org/SoldOut` (ya da `OutOfStock`) olur; sitemap'te kalır, ürün akışından çıkar.
+
+## Liste sayfası: sayfalama ve filtreler
+
+Kuralları tek bir işlevde topla (ör. `src/listing.ts → queryListing({ params })`) ve hem sayfa bileşeni hem
+SEO işlevi aynı sonucu oradan alsın; ikisi ayrışmasın.
+
+```ts
+export const listingSeo = ({ url }: SeoContext): Seo => {
+  const view = queryListing(url.searchParams)
+  if (url.searchParams.get('sayfa') === '1') return { redirect: url.pathname }        // tek adres
+  if (view.invalidPage) return { title: 'Sayfa bulunamadı', status: 404, noindex: true }
+  if (view.filtered) return { title: 'Ürünler', noindex: true, status: view.items.length ? 200 : 404 }
+  return {
+    title: view.page > 1 ? `Ürünler — Sayfa ${view.page}` : 'Ürünler',
+    canonical: view.page > 1 ? `${url.pathname}?sayfa=${view.page}` : url.pathname,
+  }
+}
+```
+
+Sayfa numaraları `<Link to="?sayfa=2">` ile gerçek bağlantı olmalı. Dizine girmesi istenen filtre birleşimi
+(ör. kategori + dönem) sorgu parametresi değil, **yol** olmalı (`/kategori/saat/osmanli`) ve sitemap'e girmeli.
+
+## Yapılandırılmış veri
+
+```ts
+const breadcrumb = (abs, items) => ({
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: [{ name: 'Ana Sayfa', path: '/' }, ...items].map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, item: abs(it.path) })),
+})
+```
+
+Ürün (Google "merchant listing"): zorunlu `name`, `image`, `offers.price`, `offers.priceCurrency`; önerilen
+`offers.availability`, `offers.shippingDetails`, `offers.hasMerchantReturnPolicy` (`applicableCountry`,
+`returnPolicyCategory`, `merchantReturnDays`). Adresler `abs()` ile tam yazılır. Sayfada görünmeyen bilgi yazılmaz.
+
+## Tarayıcıya özgü durum (sepet, tema, giriş)
+
+```tsx
+const [cart, setCart] = useState<Item[]>([])        // ilk çizim sunucuyla aynı: boş
+const restored = useRef(false)
+useEffect(() => { setCart(JSON.parse(localStorage.getItem('cart') ?? '[]')) }, [])
+useEffect(() => {
+  if (!restored.current) { restored.current = true; return }   // ilk etkide depoyu ezme
+  localStorage.setItem('cart', JSON.stringify(cart))
+}, [cart])
+```
+
+## Ağır bileşeni ilk kullanımda indirmek (Suspense'siz)
+
+```tsx
+const [Panel, setPanel] = useState<ComponentType<Props> | null>(null)
+const load = () => void import('./Panel').then((m) => setPanel(() => m.default))
+<button onPointerEnter={load} onFocus={load} onClick={() => { load(); setOpen(true) }}>Aç</button>
+{Panel && <Panel open={open} />}
+```
+
+## Yalnızca bir bölümde gereken stil (ör. yönetim paneli)
+
+Stili o bölümün bileşeninden içe aktar (`import './panel.css'`); SeyoJs dosyayı yalnızca o sayfalarda bağlar.
+Bölüme özgü sıfırlama gerekiyorsa SEO işlevinde `htmlClass: 'panel'` verip stilleri `html.panel …` altında yaz.
+
+## Yazı tipleri
+
+CSS'te `@font-face { src: url('./fonts/a.woff2') }`, `app.site.preloadFonts: ['src/fonts/a.woff2']`.
+`font-display: swap` kullan; dosyaları sitede geçen karakterlere göre küçült.
+
+## Görseller
+
+```tsx
+<picture>
+  <source type="image/avif" srcSet="/img/a-360.avif 360w, /img/a-720.avif 720w" sizes="(max-width: 640px) 46vw, 240px" />
+  <img src="/img/a-720.webp" srcSet="/img/a-360.webp 360w, /img/a-720.webp 720w" sizes="(max-width: 640px) 46vw, 240px"
+       alt="Ürünün adı" width={720} height={720} loading="lazy" decoding="async" />
+</picture>
+```
+
+İlk ekrandaki (LCP) görselde `loading="eager"` ve `fetchPriority="high"`; en çok bir iki görsele.
+Dosya adı içeriği anlatsın (`gumus-cep-saati-8-720.avif`). `sizes` gerçek görünen genişliği söylemeli.
+
+## Arka uçtan önbellek temizleme
+
+İçerik değişince arka uç şunu çağırır; sayfa hemen yenilenir ve IndexNow ile bildirilir:
+
+```bash
+curl -X POST https://site/__seyo/purge -H "Authorization: Bearer $SEYO_PURGE_TOKEN" -d '{"paths":["/urun/x","/urunler"]}'
+```
+
+## Yayına çıkış listesi
+
+1. `seyo.config.js → siteUrl` dolu; test ortamında `SEYO_NOINDEX=1`, yayında kapalı.
+2. `.env` içinde `SEYO_PURGE_TOKEN` tanımlı.
+3. `npm run seo` hatasız; yayın sürümünde mobil Lighthouse ölçüldü.
+4. Search Console'a `/sitemap.xml`, varsa Merchant Center'a akış adresi eklendi.
+5. Sunucu `NODE_ENV=production` ile `seyo start` çalıştırıyor; önünde sıkıştırma/HTTP2 yapan bir CDN ya da vekil var.
