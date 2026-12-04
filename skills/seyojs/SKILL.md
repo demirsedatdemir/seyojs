@@ -136,6 +136,7 @@ Veri gerekiyorsa rotaya `load` ver ve `ctx.data` ile oku.
 - **Veri yazma (form gönderme, sepet güncelleme) için hazır bir yol yok.** Bunlar tarayıcıdan doğrudan arka uca
   `fetch` ile yapılır; ardından sayfadaki veriyi tazelemek için yeniden yönlenmek (ya da sayfayı yenilemek) gerekir.
 - Yükleyicinin kodu tarayıcı paketine de girer (orada hiç çalışmaz): anahtarları koda yazma, `process.env` ile oku.
+  Veri kaynağını paketten tümüyle çıkarmak için `import.meta.env.SSR ? import('./api') : …` kullan (bkz. recipes.md).
 - Sayfa önbelleği, hız ölçümleri ve tarama kaydı sunucu belleğindedir (tek süreç; yeniden başlayınca sıfırlanır).
 - Akış (streaming) çizim, sunucu bileşenleri ve orta katman (middleware) yoktur.
 

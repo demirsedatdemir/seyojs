@@ -22,6 +22,24 @@ export async function product(slug: string | undefined): Promise<Product | null>
 Sunucuda sayfalama: `load: ({ url }) => api.products({ page: Number(url.searchParams.get('sayfa')) || 1 })`.
 Sitemap'i arka uçtan almak: `sitemap: async () => (await api.allSlugs()).map((s) => ({ path: `/urun/${s.slug}`, lastmod: s.updatedAt }))`.
 
+## Veri kaynağını tarayıcı paketinden çıkarmak
+
+Yükleyiciler `src/app.tsx` içinde tanımlandığı için, `api.ts` doğrudan içe aktarılırsa (ve içindeki her şey:
+örnek veri, sorgu kodu) tarayıcı paketine girer. Yalnızca sunucu derlemesinde yüklemek için:
+
+```ts
+// src/app.tsx — import.meta.env.SSR tarayıcı derlemesinde false olur; içe aktarma paketten silinir
+const api = (): Promise<typeof import('./api')> =>
+  import.meta.env.SSR ? import('./api') : Promise.reject(new Error('Veri kaynağı yalnızca sunucuda çalışır'))
+
+{ path: 'urun/:slug', ...page('pages/Product', { load: async ({ params }) => (await api()).product(params.slug), seo: productSeo }) }
+sitemap: async () => (await api()).sitemap(),
+```
+
+Sayfalar ve `seo.ts`, `api.ts`'ten yalnızca tür alır (`import type { ProductData } from '../api'`); ortak sabit ve
+saf yardımcılar veri içermeyen ayrı bir dosyada durur. Koşulsuz `() => import('./api')` yazma: tarayıcı için de
+bir paket üretir ve ortak kodun küçük paketlere bölünmesine yol açar.
+
 ## Bulunamayan, taşınan ve kaldırılan içerik
 
 Aşağıdaki `item`, veri yükleyiciden (`ctx.data`) ya da modüldeki veriden gelir.
