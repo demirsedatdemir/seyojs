@@ -22,6 +22,36 @@ export async function product(slug: string | undefined): Promise<Product | null>
 Sunucuda sayfalama: `load: ({ url }) => api.products({ page: Number(url.searchParams.get('sayfa')) || 1 })`.
 Sitemap'i arka uçtan almak: `sitemap: async () => (await api.allSlugs()).map((s) => ({ path: `/urun/${s.slug}`, lastmod: s.updatedAt }))`.
 
+## Daha fazla yükle / sonsuz kaydırma
+
+Sunucu işlevi (server action) yoktur; sonraki sayfa, aynı rotanın yükleyicisinden `fetchData` ile istenir:
+
+```tsx
+// src/app.tsx — yükleyici imleci adresten okur; imleçli adres dizine girmez
+{ path: 'filmler', ...page('pages/Movies', { key: 'movies', load: ({ url }) => api.movies(url.searchParams.get('cursor') ?? ''),
+    seo: ({ url }) => ({ title: 'Filmler', noindex: url.searchParams.has('cursor') }) }) }
+
+// src/pages/Movies.tsx
+const first = useData<MoviesData>()
+const [items, setItems] = useState(first.items)
+const [next, setNext] = useState(first.nextCursor)
+const more = async () => {
+  const data = (await fetchData(`/filmler?cursor=${encodeURIComponent(next)}`)).movies as MoviesData
+  setItems((prev) => [...prev, ...data.items]); setNext(data.nextCursor)
+}
+```
+
+Arama motorları kaydırmaz: listenin tamamına ulaşılması gerekiyorsa ayrıca gerçek sayfalama bağlantıları
+(`?sayfa=2`) ver. Yalnızca sonsuz kaydırmayla açılan içerik dizine girmez.
+
+## Sekmeler: geçişte sayfa yerinde kalsın
+
+Yol değişince SeyoJs sayfayı en üste kaydırır. Aynı görünümün içindeki geçişlerde (iç içe rotalı sekmeler):
+
+```tsx
+<Link to={`/film/${slug}/oyuncular`} state={{ scroll: false }} replace>Oyuncular</Link>
+```
+
 ## Veri kaynağını tarayıcı paketinden çıkarmak
 
 Yükleyiciler `src/app.tsx` içinde tanımlandığı için, `api.ts` doğrudan içe aktarılırsa (ve içindeki her şey:

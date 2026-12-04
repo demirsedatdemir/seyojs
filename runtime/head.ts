@@ -11,7 +11,8 @@ export interface Seo {
   canonical?: string
   /** Arama motorları dizine eklemesin */
   noindex?: boolean
-  type?: 'website' | 'product'
+  /** Open Graph türü (og:type). Verilmezse 'website' */
+  type?: 'website' | 'product' | 'article' | 'profile' | 'video.movie' | 'video.episode' | 'book' | 'music.song'
   /** schema.org yapılandırılmış verisi */
   jsonLd?: object[]
   /** HTTP durum kodu (ör. bulunamayan ürün için 404) */

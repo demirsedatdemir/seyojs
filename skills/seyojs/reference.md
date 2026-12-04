@@ -4,7 +4,7 @@
 
 | Yol | İçerik |
 |---|---|
-| `seyojs` | `defineApp`, `createPages`, `seo`, `useData`, `merchantFeed`, türler: `App`, `Seo`, `SeoContext`, `Site`, `SitemapEntry`, `Loader`, `LoadContext`, `MerchantItem` |
+| `seyojs` | `defineApp`, `createPages`, `seo`, `useData`, `fetchData`, `merchantFeed`, türler: `App`, `Seo`, `SeoContext`, `Site`, `SitemapEntry`, `Loader`, `LoadContext`, `MerchantItem` |
 | `seyojs/client` | `hydrate(app)` |
 | `seyojs/server` | `createRenderer(app)` |
 | `seyojs/config` | `defineConfig(config)` |
@@ -78,6 +78,8 @@ useData<T>(key?: string): T
 | Önbellek | Sayfalarla aynı kurallar (`cache.ttl`, `noindex`, oturum çerezi); `/__seyo/purge` ikisini birlikte siler |
 | Hata | Yükleyici hata fırlatırsa sayfa 500 döner |
 | Veri HTML'de | `window.__SEYO__.data` içinde açık durur: gizli alan döndürme |
+| `fetchData(path)` | Tarayıcıda bir adresin yükleyici çıktısını (anahtar → veri) sayfayı değiştirmeden ister: sonsuz kaydırma |
+| Kaydırma | Yol değişince sayfa en üste döner; `<Link state={{ scroll: false }}>` ile yerinde kalır (sekmeler) |
 
 ## `Seo`
 

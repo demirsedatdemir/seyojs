@@ -190,7 +190,14 @@ export function resolve(app: App, url: URL, origin: string, data: PageData = {})
   }
 }
 
-/** Tarayıcıda: bir adresin verisini sunucudan ister. Kısa süreli bellek, bağlantı ön yüklemesiyle tıklamayı birleştirir */
+/**
+ * Tarayıcıda: bir adresin veri yükleyici çıktısını sunucudan ister (anahtar → veri), sayfayı değiştirmeden.
+ * Sayfa geçişlerinde SeyoJs kendisi çağırır; "daha fazla yükle" / sonsuz kaydırma için doğrudan da kullanılır:
+ *
+ *   const more = (await fetchData(`/filmler?cursor=${next}`))['pages/Movies'] as MoviesData
+ *
+ * Sonuç 15 saniye bellekte tutulur (bağlantı ön yüklemesiyle tıklamayı birleştirir).
+ */
 const dataRequests = new Map<string, { at: number; promise: Promise<PageData> }>()
 export function fetchData(path: string): Promise<PageData> {
   const hit = dataRequests.get(path)
@@ -231,6 +238,8 @@ function HeadSync({ app, origin, location, data }: { app: App; origin: string; l
   useEffect(() => {
     if (scrolledFor.current === location.pathname) return
     scrolledFor.current = location.pathname
+    // Sekme gibi aynı görünümün içindeki geçişler yerinde kalabilir: <Link to="…" state={{ scroll: false }}>
+    if ((location.state as { scroll?: boolean } | null)?.scroll === false) return
     window.scrollTo(0, 0)
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- yol her değiştiğinde çalışmalı
   }, [location.pathname])
