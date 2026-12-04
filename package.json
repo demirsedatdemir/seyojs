@@ -1,7 +1,7 @@
 {
   "name": "seyojs",
   "version": "0.1.0",
-  "description": "SEO için yapılmış React çerçevesi: sunucuda çizim, sayfa başına SEO, yapılandırılmış veri, sitemap, ürün akışı, sayfa önbelleği ve SEO denetçisi.",
+  "description": "A React framework built for SEO: server rendering, per-page SEO, structured data, sitemap, product feed, page cache and an SEO auditor.",
   "type": "module",
   "bin": {
     "seyo": "lib/cli.js"

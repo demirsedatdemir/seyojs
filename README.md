@@ -1,43 +1,45 @@
 # SeyoJs
 
-SEO için yapılmış React çerçevesi. Her sayfa sunucuda hazır HTML olarak üretilir; arama motoru için gereken
-her şey (başlık, açıklama, canonical, yapılandırılmış veri, durum kodu, sitemap, ürün akışı) çerçevenin
-parçasıdır ve yayına çıkmadan önce bir denetçi tarafından sınanır.
+English · [Türkçe](README.tr.md)
+
+A React framework built for SEO. Every page is rendered to HTML on the server, and everything a search engine
+needs (title, description, canonical, structured data, status codes, sitemap, product feed) is part of the
+framework and is audited before you ship.
 
 React 19 · Vite 8 · react-router 8 · Node.js 22+
 
-## Neler var
+## What you get
 
-- **Sunucuda çizim + devralma (SSR + hydration)**: içerik HTML'in içinde gelir, sayfa sonra etkileşimli olur.
-- **Sayfa başına SEO işlevi**: başlık, açıklama, canonical, Open Graph, JSON-LD, hreflang, 404/410, 301.
-- **`seyo check`**: derlenmiş siteyi gezip Google'ın kurallarına göre denetler; hata varsa yayın hattını durdurur.
-- **Sitemap**: `lastmod`, görseller, 25.000 adresi aşınca kendiliğinden dizin. **robots.txt**.
-- **Google Merchant ürün akışı** ve **IndexNow** bildirimi.
-- **Sayfa önbelleği**: bellekte, süreli; süre dolunca eskisini verip arkada yeniler; ETag/304; temizleme ucu.
-- **Hız**: sayfa başına kod bölme, yalnızca gereken dosyaların ön yüklenmesi, yazı tipi ön yükleme, brotli/gzip,
-  bağlantı ön yükleme, `Link` başlığı (CDN'de 103 Early Hints).
-- **Ölçüm**: gerçek kullanıcı Core Web Vitals (75. yüzdelik) ve arama motoru botlarının tarama kaydı.
-- **Test ortamı koruması**: tek ayarla bütün site `noindex`.
+- **Server rendering + hydration**: content arrives in the HTML, then the page becomes interactive.
+- **One SEO function per page**: title, description, canonical, Open Graph, JSON-LD, hreflang, 404/410, 301.
+- **`seyo check`**: crawls the built site and audits it against Google's published rules; errors fail the build pipeline.
+- **Sitemap** with `lastmod` and images, turning into a sitemap index past 25,000 URLs. **robots.txt**.
+- **Google Merchant product feed** and **IndexNow** notifications.
+- **Page cache**: in memory, time based, stale-while-revalidate, ETag/304, purge endpoint.
+- **Speed**: per-page code splitting, preloading only what a page needs, font preloading, brotli/gzip,
+  link prefetching, `Link` headers (103 Early Hints behind a CDN).
+- **Measurement**: real-user Core Web Vitals (75th percentile) and a crawl log of search engine bots.
+- **Staging protection**: one setting makes the whole site `noindex`.
 
-## Başlangıç
+## Getting started
 
 ```bash
-mkdir sitem && cd sitem
+mkdir my-site && cd my-site
 npx github:demirsedatdemir/seyojs init
 npm install
 npm run dev        # http://localhost:5173
 ```
 
-Var olan bir projeye eklemek için: `npm install github:demirsedatdemir/seyojs`, ardından `npx seyo init`
-(var olan dosyalara dokunmaz, yalnızca eksikleri oluşturur).
+To add it to an existing project: `npm install github:demirsedatdemir/seyojs`, then `npx seyo init`
+(it never overwrites existing files, it only creates the missing ones).
 
 ```bash
-npm run build      # tür denetimi + derleme
-npm start          # yayın sunucusu, http://localhost:3000
-npm run seo        # derle + SEO denetimi
+npm run build      # type check + build
+npm start          # production server, http://localhost:3000
+npm run seo        # build + SEO audit
 ```
 
-## En kısa örnek
+## Minimal example
 
 ```tsx
 // src/app.tsx
@@ -48,15 +50,15 @@ import Home from './pages/Home'
 const page = createPages(import.meta.glob(['./pages/*.tsx', '!./pages/Home.tsx']))
 
 export default defineApp({
-  site: { name: 'Sitem', title: 'Sitem — tanıtım', description: '…', lang: 'tr', locale: 'tr_TR', themeColor: '#fff' },
+  site: { name: 'My Site', title: 'My Site — tagline', description: '…', lang: 'en', locale: 'en_US', themeColor: '#fff' },
   shell: ({ children }) => <>{children}</>,
   routes: [
     {
       element: <Layout />,
       children: [
         { index: true, element: <Home />, ...seo(() => ({})) },
-        { path: 'urun/:slug', ...page('pages/Product', { seo: ({ params }) => ({ title: params.slug }) }) },
-        { path: '*', ...page('pages/NotFound', { seo: () => ({ title: 'Bulunamadı', status: 404, noindex: true }) }) },
+        { path: 'product/:slug', ...page('pages/Product', { seo: ({ params }) => ({ title: params.slug }) }) },
+        { path: '*', ...page('pages/NotFound', { seo: () => ({ title: 'Not found', status: 404, noindex: true }) }) },
       ],
     },
   ],
@@ -65,39 +67,41 @@ export default defineApp({
 })
 ```
 
-## Belgeler
+## Documentation
+
+The detailed documentation is currently written in Turkish, as are code comments and CLI messages.
 
 | | |
 |---|---|
-| [Kurallar ve iş akışı](skills/seyojs/SKILL.md) | Proje yapısı, sayfa ekleme, uyulması gereken kurallar, bilinen sınırlar |
-| [API başvurusu](skills/seyojs/reference.md) | `defineApp`, `Seo` alanları, ayarlar, sunucu adresleri, denetçi kuralları |
-| [Tarifler](skills/seyojs/recipes.md) | 404/410/301, sayfalama ve filtreler, yapılandırılmış veri, görseller, önbellek |
+| [Rules and workflow](skills/seyojs/SKILL.md) | Project layout, adding pages, the rules to follow, known limits |
+| [API reference](skills/seyojs/reference.md) | `defineApp`, `Seo` fields, configuration, server endpoints, audit rules |
+| [Recipes](skills/seyojs/recipes.md) | 404/410/301, pagination and filters, structured data, images, caching |
 
-## Yapay zekâ ile kullanım
+## Using it with AI assistants
 
-Belgeler aynı zamanda bir **Claude becerisidir** (`skills/seyojs/`). `seyo init` bunu projenin
-`.claude/skills/seyojs` klasörüne kurar; Claude Code o projede SeyoJs'in kurallarını kendiliğinden bilir.
+The documentation doubles as a **Claude skill** (`skills/seyojs/`). `seyo init` installs it into the project's
+`.claude/skills/seyojs` folder, so Claude Code knows SeyoJs's rules in that project without being told.
 
-- Var olan projeye kurmak ya da güncellemek: `npx seyo skill`
-- Bütün projelerinizde geçerli olması için: `cp -R node_modules/seyojs/skills/seyojs ~/.claude/skills/`
-- Diğer yardımcılar için: [AGENTS.md](AGENTS.md) ve [llms.txt](llms.txt)
+- Install or update it in an existing project: `npx seyo skill`
+- Make it available in all your projects: `cp -R node_modules/seyojs/skills/seyojs ~/.claude/skills/`
+- Other assistants: see [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt)
 
-## Bilinen sınırlar
+## Known limits
 
-- **İstek başına veri yükleyici henüz yok.** Sunucu çizimi eşzamanlıdır; sayfalar veriyi modüllerden okur.
-- Önbellek, hız ölçümleri ve tarama kaydı tek sürecin belleğindedir.
-- Akış (streaming) çizim, sunucu bileşenleri ve orta katman yoktur.
+- **No per-request data loader yet.** Server rendering is synchronous; pages read their data from modules.
+- The cache, speed measurements and crawl log live in the memory of a single process.
+- No streaming rendering, server components or middleware.
 
-## Geliştirme
+## Development
 
 ```bash
 npm install
-npm run check      # tür denetimi + testler
+npm run check      # type check + tests
 ```
 
-`runtime/` tarayıcıda ve sunucuda çalışan kod (TypeScript; Vite derler), `lib/` sunucu ve komut satırı
-(düz Node.js), `template/` başlangıç projesi, `skills/` belgeler.
+`runtime/` runs in the browser and on the server (TypeScript, compiled by Vite), `lib/` is the server and CLI
+(plain Node.js), `template/` is the starter project, `skills/` is the documentation.
 
-## Lisans
+## License
 
 [MIT](LICENSE)
