@@ -133,6 +133,9 @@ export default defineConfig({ … })
 | `noindex` | false | `SEYO_NOINDEX=1` | Test ortamı: bütün yanıtlara `X-Robots-Tag: noindex, nofollow` |
 | `indexNowKey` | `''` | `SEYO_INDEXNOW_KEY` | 8–128 karakter; `/<anahtar>.txt` adresinden yayımlanır |
 | `inlineCss` | 0 | `SEYO_INLINE_CSS` | Bu bayttan küçük stil HTML'e gömülür; ölçmeden açma |
+| `headers` | `{}` | yok | Her yanıta eklenen başlıklar. Varsayılanlar: `x-content-type-options: nosniff`, `x-frame-options: SAMEORIGIN`, `referrer-policy: strict-origin-when-cross-origin`; boş değer (`''`) başlığı kaldırır |
+| `trustProxy` | `false` | `SEYO_TRUST_PROXY` | `siteUrl` boşken `X-Forwarded-Host` dikkate alınsın mı. Yayında bunun yerine `siteUrl` verin |
+| `handle` | yok | yok | Sitenin kendi uçları: `async (req, res, { url, dev, root }) => boolean`. Sayfalardan önce çağrılır; yanıtı yazıp `true` dönerse istek biter |
 | — | — | `SEYO_PURGE_TOKEN` | **Yalnızca `.env`**: yönetim uçlarının anahtarı |
 
 Öncelik: varsayılan ← `seyo.config.js` ← `.env` / `.env.local` ← kabuk ortam değişkeni.

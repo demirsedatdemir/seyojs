@@ -133,12 +133,13 @@ Veri gerekiyorsa rotaya `load` ver ve `ctx.data` ile oku.
 
 ## Bilinen sınırlar (kullanıcıya açıkça söyle)
 
-- **Veri yazma (form gönderme, sepet güncelleme) için hazır bir yol yok.** Bunlar tarayıcıdan doğrudan arka uca
-  `fetch` ile yapılır; ardından sayfadaki veriyi tazelemek için yeniden yönlenmek (ya da sayfayı yenilemek) gerekir.
+- **Veri yazma (form gönderme, sepet güncelleme) için hazır bir yol yok.** Bunlar tarayıcıdan `fetch` ile ayrı bir
+  arka uca ya da sitenin kendi ucuna (`seyo.config.js` → `handle(req, res, ctx)`: dosya yükleme, form, web kancası)
+  yapılır; uç, gövdeyi okumayı, yetkiyi ve boyut sınırını kendisi denetler; ardından sayfadaki veriyi tazelemek için yeniden yönlenmek (ya da sayfayı yenilemek) gerekir.
 - Yükleyicinin kodu tarayıcı paketine de girer (orada hiç çalışmaz): anahtarları koda yazma, `process.env` ile oku.
   Veri kaynağını paketten tümüyle çıkarmak için `import.meta.env.SSR ? import('./api') : …` kullan (bkz. recipes.md).
 - Sayfa önbelleği, hız ölçümleri ve tarama kaydı sunucu belleğindedir (tek süreç; yeniden başlayınca sıfırlanır).
-- Akış (streaming) çizim, sunucu bileşenleri ve orta katman (middleware) yoktur.
+- Akış (streaming) çizim ve sunucu bileşenleri yoktur; orta katman olarak yalnızca `handle` kancası vardır.
 
 ## Komutlar
 
