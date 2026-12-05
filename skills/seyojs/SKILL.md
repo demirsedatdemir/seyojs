@@ -128,7 +128,9 @@ Veri gerekiyorsa rotaya `load` ver ve `ctx.data` ile oku.
 8. **Her dizine giren sayfada** tek `<h1>`, benzersiz başlık ve açıklama, görsellerde `alt`, `width`, `height`.
 9. **Gizli değerler `.env` içinde** (`SEYO_PURGE_TOKEN`); `seyo.config.js` depoya girer, oraya yazma.
 10. **Yapılandırılmış veride uydurma bilgi olmaz** (puan, yorum sayısı, stok): Google bunu ihlal sayar.
-11. **İlk yüklemeyi ağırlaştırma**: büyük kütüphaneyi (animasyon, grafik, editör) ilk kullanımda `import()` ile
+11. **Yerleşimde "içeriğe geç" bağlantısı ve `<main id="icerik" tabIndex={-1}>` olsun.** Sayfa geçişinde SeyoJs odağı
+    belgenin başına alır ve yeni başlığı ekran okuyucuya okutur; bağlantı, klavye kullanıcısını menüyü geçmekten kurtarır.
+12. **İlk yüklemeyi ağırlaştırma**: büyük kütüphaneyi (animasyon, grafik, editör) ilk kullanımda `import()` ile
     indir; ilk ekrandaki görsele `fetchPriority="high"`, diğerlerine `loading="lazy"` ver.
 
 ## Bilinen sınırlar (kullanıcıya açıkça söyle)

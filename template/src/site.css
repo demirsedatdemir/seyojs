@@ -35,3 +35,23 @@ a {
   width: min(720px, 100% - 40px);
   margin: 40px auto;
 }
+
+/* "İçeriğe geç": yalnızca klavyeyle odaklanınca görünür */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #111;
+  color: #fff;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  transform: none;
+}
+
+main:focus {
+  outline: none;
+}

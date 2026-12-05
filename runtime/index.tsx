@@ -214,6 +214,25 @@ export function fetchData(path: string): Promise<PageData> {
   return promise
 }
 
+let announcer: HTMLElement | undefined
+
+/**
+ * Sayfa geçişini, tam sayfa yüklemesindeki gibi duyurur: odak belgenin başındaki görünmez bir öğeye alınır ve
+ * öğenin metni yeni sayfanın başlığıdır. Ekran okuyucu başlığı okur; klavyede Tab yeniden sayfanın başından
+ * (varsa "içeriğe geç" bağlantısından) başlar. Odak eski sayfadaki, belki artık var olmayan bağlantıda kalmaz.
+ */
+function announcePage() {
+  if (!announcer) {
+    announcer = document.createElement('p')
+    announcer.tabIndex = -1
+    announcer.setAttribute('data-seyo-announcer', '')
+    announcer.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;outline:none'
+    document.body.prepend(announcer)
+  }
+  announcer.textContent = document.title
+  announcer.focus({ preventScroll: true })
+}
+
 /** Sayfa değiştikçe başlığı, SEO etiketlerini ve <html> sınıfını günceller */
 function HeadSync({ app, origin, location, data }: { app: App; origin: string; location: Location; data: PageData }) {
   const navigate = useNavigate()
@@ -233,7 +252,7 @@ function HeadSync({ app, origin, location, data }: { app: App; origin: string; l
     else applyHead(headOf(app.site, current, url, origin))
   }, [app, key, navigate, origin, data])
 
-  // Yeni sayfaya geçince en üste dön; filtre gibi yalnızca sorgu değişikliklerinde yerinde kal
+  // Yeni sayfaya geçince en üste dön ve sayfayı duyur; filtre gibi yalnızca sorgu değişikliklerinde yerinde kal
   const scrolledFor = useRef(location.pathname)
   useEffect(() => {
     if (scrolledFor.current === location.pathname) return
@@ -241,6 +260,7 @@ function HeadSync({ app, origin, location, data }: { app: App; origin: string; l
     // Sekme gibi aynı görünümün içindeki geçişler yerinde kalabilir: <Link to="…" state={{ scroll: false }}>
     if ((location.state as { scroll?: boolean } | null)?.scroll === false) return
     window.scrollTo(0, 0)
+    announcePage()
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- yol her değiştiğinde çalışmalı
   }, [location.pathname])
 
