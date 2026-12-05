@@ -26,18 +26,18 @@ React 19 · Vite 8 · react-router 8 · Node.js 22+
 
 ```bash
 mkdir sitem && cd sitem
-npx github:demirsedatdemir/seyojs init
-npm install
-npm run dev        # http://localhost:5173
+bunx github:demirsedatdemir/seyojs init
+bun install
+bun run dev        # http://localhost:5173
 ```
 
-Var olan bir projeye eklemek için: `npm install github:demirsedatdemir/seyojs`, ardından `npx seyo init`
+Var olan bir projeye eklemek için: `bun add github:demirsedatdemir/seyojs`, ardından `bunx seyo init`
 (var olan dosyalara dokunmaz, yalnızca eksikleri oluşturur).
 
 ```bash
-npm run build      # tür denetimi + derleme
-npm start          # yayın sunucusu, http://localhost:3000
-npm run seo        # derle + SEO denetimi
+bun run build      # tür denetimi + derleme
+bun run start      # yayın sunucusu, http://localhost:3000
+bun run seo        # derle + SEO denetimi
 ```
 
 ## En kısa örnek
@@ -82,7 +82,7 @@ export default defineApp({
 Belgeler aynı zamanda bir **Claude becerisidir** (`skills/seyojs/`). `seyo init` bunu projenin
 `.claude/skills/seyojs` klasörüne kurar; Claude Code o projede SeyoJs'in kurallarını kendiliğinden bilir.
 
-- Var olan projeye kurmak ya da güncellemek: `npx seyo skill`
+- Var olan projeye kurmak ya da güncellemek: `bunx seyo skill`
 - Bütün projelerinizde geçerli olması için: `cp -R node_modules/seyojs/skills/seyojs ~/.claude/skills/`
 - Diğer yardımcılar için: [AGENTS.md](AGENTS.md) ve [llms.txt](llms.txt)
 
@@ -95,8 +95,8 @@ Belgeler aynı zamanda bir **Claude becerisidir** (`skills/seyojs/`). `seyo init
 ## Geliştirme
 
 ```bash
-npm install
-npm run check      # tür denetimi + testler
+bun install
+bun run check      # tür denetimi + testler
 ```
 
 `runtime/` tarayıcıda ve sunucuda çalışan kod (TypeScript; Vite derler), `lib/` sunucu ve komut satırı

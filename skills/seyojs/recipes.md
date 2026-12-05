@@ -215,6 +215,6 @@ curl -X POST https://site/__seyo/purge -H "Authorization: Bearer $SEYO_PURGE_TOK
 
 1. `seyo.config.js → siteUrl` dolu; test ortamında `SEYO_NOINDEX=1`, yayında kapalı.
 2. `.env` içinde `SEYO_PURGE_TOKEN` tanımlı.
-3. `npm run seo` hatasız; yayın sürümünde mobil Lighthouse ölçüldü.
+3. `bun run seo` hatasız; yayın sürümünde mobil Lighthouse ölçüldü.
 4. Search Console'a `/sitemap.xml`, varsa Merchant Center'a akış adresi eklendi.
 5. Sunucu `NODE_ENV=production` ile `seyo start` çalıştırıyor; önünde sıkıştırma/HTTP2 yapan bir CDN ya da vekil var.

@@ -6,5 +6,5 @@ Bu depo **SeyoJs**'tir: SEO için yapılmış React SSR çerçevesi.
   (kurallar ve iş akışı), ardından gerektiğinde `reference.md` (API) ve `recipes.md` (tarifler).
 - SeyoJs'in **kendisini** geliştiriyorsan: çalışma zamanı `runtime/` (TypeScript, Vite ile derlenir), sunucu ve
   komut satırı `lib/` (düz Node.js, bağımlılıksız), başlangıç şablonu `template/`, testler `test/`.
-  Değişiklikten sonra `npm run check`; davranış değiştiyse `skills/seyojs/` belgelerini de güncelle.
+  Değişiklikten sonra `bun run check`; davranış değiştiyse `skills/seyojs/` belgelerini de güncelle.
 - Yorumlar ve kullanıcıya dönük metinler Türkçedir.

@@ -15,7 +15,7 @@ Ayrıntılı API: [reference.md](reference.md). Sık yapılan işlerin tarifleri
 ## Önce bunu yap
 
 1. `seyo.config.js`, `src/app.tsx` ve `src/seo.ts` dosyalarını oku: sitenin bütün yapısı bu üçündedir.
-2. Vitrine (dizine giren sayfalara) dokunan her değişiklikten sonra `npm run seo` çalıştır
+2. Vitrine (dizine giren sayfalara) dokunan her değişiklikten sonra `bun run seo` çalıştır
    (`seyo build && seyo check`). Hata varsa iş bitmemiştir.
 3. Hız ölçümü yalnızca **yayın sürümünde** anlamlıdır (`seyo build && seyo start`). Geliştirme sunucusunu
    (`seyo dev`) Lighthouse ile ölçme: paketlenmemiş kod yüzünden puan hep düşük çıkar.
@@ -24,9 +24,9 @@ Ayrıntılı API: [reference.md](reference.md). Sık yapılan işlerin tarifleri
 
 ```bash
 mkdir sitem && cd sitem
-npx github:demirsedatdemir/seyojs init   # şablonu ve bu beceriyi kurar
-npm install
-npm run dev
+bunx github:demirsedatdemir/seyojs init   # şablonu ve bu beceriyi kurar
+bun install
+bun run dev
 ```
 
 ## Proje yapısı

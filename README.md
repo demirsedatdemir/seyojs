@@ -26,18 +26,18 @@ React 19 · Vite 8 · react-router 8 · Node.js 22+
 
 ```bash
 mkdir my-site && cd my-site
-npx github:demirsedatdemir/seyojs init
-npm install
-npm run dev        # http://localhost:5173
+bunx github:demirsedatdemir/seyojs init
+bun install
+bun run dev        # http://localhost:5173
 ```
 
-To add it to an existing project: `npm install github:demirsedatdemir/seyojs`, then `npx seyo init`
+To add it to an existing project: `bun add github:demirsedatdemir/seyojs`, then `bunx seyo init`
 (it never overwrites existing files, it only creates the missing ones).
 
 ```bash
-npm run build      # type check + build
-npm start          # production server, http://localhost:3000
-npm run seo        # build + SEO audit
+bun run build      # type check + build
+bun run start      # production server, http://localhost:3000
+bun run seo        # build + SEO audit
 ```
 
 ## Minimal example
@@ -84,7 +84,7 @@ The detailed documentation is currently written in Turkish, as are code comments
 The documentation doubles as a **Claude skill** (`skills/seyojs/`). `seyo init` installs it into the project's
 `.claude/skills/seyojs` folder, so Claude Code knows SeyoJs's rules in that project without being told.
 
-- Install or update it in an existing project: `npx seyo skill`
+- Install or update it in an existing project: `bunx seyo skill`
 - Make it available in all your projects: `cp -R node_modules/seyojs/skills/seyojs ~/.claude/skills/`
 - Other assistants: see [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt)
 
@@ -97,8 +97,8 @@ The documentation doubles as a **Claude skill** (`skills/seyojs/`). `seyo init` 
 ## Development
 
 ```bash
-npm install
-npm run check      # type check + tests
+bun install
+bun run check      # type check + tests
 ```
 
 `runtime/` runs in the browser and on the server (TypeScript, compiled by Vite), `lib/` is the server and CLI
