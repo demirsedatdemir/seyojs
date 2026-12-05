@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // SeyoJs — uygulama tanımı, sayfalar ve yönlendirme.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { matchRoutes, useLocation, type Location, useNavigate, useParams, useRoutes, type RouteObject } from 'react-router'
+import { matchRoutes, useLocation, type Location, useNavigate, useNavigationType, useParams, useRoutes, type RouteObject } from 'react-router'
 import { applyHead, headOf, type Seo, type SeoContext, type Site } from './head'
 
 export type { Seo, SeoContext, Site } from './head'
@@ -233,9 +233,18 @@ function announcePage() {
   announcer.focus({ preventScroll: true })
 }
 
-/** Sayfa değiştikçe başlığı, SEO etiketlerini ve <html> sınıfını günceller */
+// Geri/ileri tuşu ve yenileme için kaydırma konumları: geçmiş kaydının anahtarı + adres → konum.
+// Sekme kapanana dek saklanır. Tarayıcının kendi geri yüklemesi kapatılır: yeni sayfa (kodu ve verisi)
+// hazır olmadan, hâlâ ekranda duran eski sayfayı kaydırırdı.
+const SCROLL_KEY = 'seyo.scroll'
+const positions = new Map<string, number>()
+let scrollId = ''
+const scrollIdOf = (location: Location) => `${location.key}:${location.pathname}${location.search}`
+
+/** Sayfa değiştikçe başlığı, SEO etiketlerini ve <html> sınıfını günceller; kaydırma konumunu ve odağı yönetir */
 function HeadSync({ app, origin, location, data }: { app: App; origin: string; location: Location; data: PageData }) {
   const navigate = useNavigate()
+  const navigationType = useNavigationType()
   const first = useRef(true)
   const key = location.pathname + location.search
 
@@ -252,14 +261,48 @@ function HeadSync({ app, origin, location, data }: { app: App; origin: string; l
     else applyHead(headOf(app.site, current, url, origin))
   }, [app, key, navigate, origin, data])
 
-  // Yeni sayfaya geçince en üste dön ve sayfayı duyur; filtre gibi yalnızca sorgu değişikliklerinde yerinde kal
+  // Kaydırma konumu, o an ekranda duran sayfanın kaydına yazılır
+  const id = scrollIdOf(location)
+  useLayoutEffect(() => {
+    scrollId = id
+  }, [id])
+
+  useEffect(() => {
+    try {
+      for (const [k, y] of JSON.parse(sessionStorage.getItem(SCROLL_KEY) || '[]') as [string, number][]) if (!positions.has(k)) positions.set(k, y)
+    } catch {
+      // Depolama kapalı ya da kayıt bozuk: konumlar yalnızca bu sayfa açıkken tutulur
+    }
+    history.scrollRestoration = 'manual'
+    // Yenileme ya da başka siteden geri dönüş: kalınan yere dön
+    const saved = positions.get(scrollId)
+    if (saved) window.scrollTo(0, saved)
+    const onScroll = () => positions.set(scrollId, window.scrollY)
+    const save = () => {
+      try {
+        sessionStorage.setItem(SCROLL_KEY, JSON.stringify([...positions].slice(-100)))
+      } catch {
+        // Depolama dolu ya da kapalı
+      }
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('pagehide', save)
+      history.scrollRestoration = 'auto'
+    }
+  }, [])
+
+  // Yeni sayfaya geçince en üste dön ve sayfayı duyur; geri/ileri tuşunda kalınan yere dön;
+  // filtre gibi yalnızca sorgu değişikliklerinde yerinde kal
   const scrolledFor = useRef(location.pathname)
   useEffect(() => {
     if (scrolledFor.current === location.pathname) return
     scrolledFor.current = location.pathname
     // Sekme gibi aynı görünümün içindeki geçişler yerinde kalabilir: <Link to="…" state={{ scroll: false }}>
     if ((location.state as { scroll?: boolean } | null)?.scroll === false) return
-    window.scrollTo(0, 0)
+    window.scrollTo(0, navigationType === 'POP' ? (positions.get(scrollIdOf(location)) ?? 0) : 0)
     announcePage()
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- yol her değiştiğinde çalışmalı
   }, [location.pathname])

@@ -148,6 +148,48 @@ Bölüme özgü sıfırlama gerekiyorsa SEO işlevinde `htmlClass: 'panel'` veri
 CSS'te `@font-face { src: url('./fonts/a.woff2') }`, `app.site.preloadFonts: ['src/fonts/a.woff2']`.
 `font-display: swap` kullan; dosyaları sitede geçen karakterlere göre küçült.
 
+Asıl dosya inene dek metin yedek yazı tipiyle çizilir; ölçüleri farklıysa değişim anında satırlar kayar (CLS).
+Yedeği asıl yazı tipinin ölçülerine eşle ve ailede asıl yazı tipinin hemen ardına yaz:
+
+```css
+@font-face {
+  font-family: 'Marka Yedek';
+  src: local('Arial');          /* serif için local('Georgia') */
+  size-adjust: 102%;            /* aynı metnin genişliği: asıl ÷ yedek */
+  ascent-override: 97%;         /* asıl yazı tipinin yüksekliği ÷ size-adjust */
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+body { font-family: 'Marka', 'Marka Yedek', system-ui, sans-serif; }
+```
+
+Değerleri ölçerek bul (tahmin etme): tarayıcıda `canvas.measureText` ile aynı Türkçe metni iki yazı tipinde ölç;
+`width` oranı `size-adjust`, `fontBoundingBoxAscent/Descent ÷ size-adjust` diğer ikisidir. Yedek dosya cihazda
+yoksa (ör. Android'de Arial) kural boşa düşer, zararı olmaz.
+
+## Sıkı içerik güvenlik politikası (CSP)
+
+SeyoJs'in ürettiği HTML'de çalıştırılan satır içi betik yoktur (sayfa verisi ve JSON-LD veri bloğudur),
+bu yüzden `'unsafe-inline'` gerekmez:
+
+```js
+// seyo.config.js
+headers: {
+  'content-security-policy':
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types seyojs",
+}
+```
+
+- `trusted-types seyojs`: sayfa geçişinde JSON-LD'yi yazan politikanın adı. Kendi kodun `innerHTML` ya da
+  `dangerouslySetInnerHTML` kullanıyorsa (ör. SVG ikonu gömen bileşen) sayfa geçişinde hata verir: değeri kendi
+  politikandan geçir (`__html: politika.createHTML(svg)`) ve adını listeye ekle; yoksa bu iki yönergeyi yazma.
+- `inlineCss` açıksa stiller HTML'e gömülür: `style-src` için `'unsafe-inline'` gerekir ya da `inlineCss: 0` bırak.
+  React'in `style={{…}}` özelliği CSSOM ile yazılır; `style-src 'self'` altında tarayıcıda çalışır, ancak sunucu
+  HTML'indeki `style="…"` özellikleri engellenir: böyle bileşenler varsa `style-src-attr 'unsafe-inline'` ekle.
+- Dış kaynak (görsel CDN'i, ölçüm betiği, yazı tipi) kullanıyorsan ilgili yönergeye alan adını ekle.
+- Politika yalnızca yayın sunucusunda (`seyo start`) denenir: geliştirme sunucusu (Vite) satır içi betik kullanır.
+  Önce `content-security-policy-report-only` ile yayınlayıp konsolu izle.
+
 ## Görseller
 
 ```tsx

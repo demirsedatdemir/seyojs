@@ -77,9 +77,9 @@ useData<T>(key?: string): T
 | Ön yükleme | Bağlantının üstüne gelince kodla birlikte veri de istenir (15 sn saklanır) |
 | Önbellek | Sayfalarla aynı kurallar (`cache.ttl`, `noindex`, oturum çerezi); `/__seyo/purge` ikisini birlikte siler |
 | Hata | Yükleyici hata fırlatırsa sayfa 500 döner |
-| Veri HTML'de | `window.__SEYO__.data` içinde açık durur: gizli alan döndürme |
+| Veri HTML'de | HTML'deki `<script type="application/json" id="__SEYO__">` veri bloğunda açık durur: gizli alan döndürme |
 | `fetchData(path)` | Tarayıcıda bir adresin yükleyici çıktısını (anahtar → veri) sayfayı değiştirmeden ister: sonsuz kaydırma |
-| Kaydırma | Yol değişince sayfa en üste döner; `<Link state={{ scroll: false }}>` ile yerinde kalır (sekmeler) |
+| Kaydırma | Yol değişince sayfa en üste döner; geri/ileri tuşunda ve yenilemede kalınan yere döner; `<Link state={{ scroll: false }}>` ile yerinde kalır (sekmeler) |
 
 ## `Seo`
 

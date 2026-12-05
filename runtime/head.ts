@@ -124,6 +124,28 @@ export function headToHtml({ title, tags }: { title: string; tags: Tag[] }) {
   return out.join('\n    ')
 }
 
+interface TrustedTypes {
+  createPolicy(name: string, rules: { createScript: (text: string) => string }): { createScript(text: string): string }
+}
+let scriptPolicy: { createScript(text: string): string } | null | undefined
+
+/**
+ * Trusted Types zorunluysa (CSP: require-trusted-types-for 'script') <script> öğesine düz metin yazılamaz.
+ * Buraya yazılan tek metin SeyoJs'in ürettiği JSON-LD'dir (çalıştırılmayan veri bloğu, "<" kaçışlı);
+ * "seyojs" adlı politika onu olduğu gibi geçirir. CSP'de politika adına izin verilmelidir: trusted-types seyojs
+ */
+function scriptText(text: string): string {
+  if (scriptPolicy === undefined) {
+    const trustedTypes = (globalThis as { trustedTypes?: TrustedTypes }).trustedTypes
+    try {
+      scriptPolicy = trustedTypes ? trustedTypes.createPolicy('seyojs', { createScript: (value) => value }) : null
+    } catch {
+      scriptPolicy = null // politika adına izin verilmemiş: düz metinle denenir
+    }
+  }
+  return scriptPolicy ? scriptPolicy.createScript(text) : text
+}
+
 /** Tarayıcı: sayfa değişince eski etiketleri kaldırıp yenilerini yazar */
 export function applyHead({ title, tags }: { title: string; tags: Tag[] }) {
   document.title = title
@@ -132,7 +154,7 @@ export function applyHead({ title, tags }: { title: string; tags: Tag[] }) {
     const el = document.createElement(tag)
     el.setAttribute('data-seyo', '')
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
-    if (text) el.textContent = text
+    if (text) el.textContent = tag === 'script' ? scriptText(text) : text
     document.head.append(el)
   }
 }
